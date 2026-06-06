@@ -71,6 +71,91 @@ https://$PUBLIC_DOMAIN/gateway/api/v1/webhooks/slack
 https://$PUBLIC_DOMAIN/gateway/api/v1/webhooks/github
 ```
 
+## DevOps — run on a DigitalOcean droplet (Caddy + Docker)
+
+A complete, copy-paste walkthrough for a single droplet. End state: Discord/Slack
+work and `https://your-domain` is served with an auto-renewing certificate, with
+only ports 80/443/22 open.
+
+### 1. Create the droplet
+- Ubuntu 24.04, **≥ 2 GB RAM** if you'll build the image on the box (the Rust
+  compile is memory-hungry); 1 GB is fine if you pull a prebuilt image.
+- Note its public IPv4.
+
+### 2. Point DNS at it
+In Cloudflare (or your registrar), add an `A` record for your host (e.g.
+`agent.yourdomain.com`) → the droplet IP. In Cloudflare set the cloud icon to
+**gray (DNS only)** so Caddy can complete the Let's Encrypt challenge. Verify:
+```bash
+dig +short agent.yourdomain.com    # should print the droplet IP
+```
+
+### 3. Install Docker + compose plugin
+```bash
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER && newgrp docker   # run docker without sudo
+```
+
+### 4. Open the firewall (only the router is public)
+```bash
+sudo ufw allow OpenSSH && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw enable
+```
+The app ports (3000/3001) are never published to the host — only Caddy is.
+
+### 5. Get the image
+The image is built once and the droplet runs it. Two options:
+
+**A. Build & push from your dev machine, droplet pulls (recommended).**
+```bash
+# dev machine (has SSH access to the private dep repos):
+DOCKER_BUILDKIT=1 docker build --ssh default -t ghcr.io/rust4ai/starkbot-metal:latest .
+docker push ghcr.io/rust4ai/starkbot-metal:latest
+# droplet: docker login ghcr.io  (once, for a private image), then compose pulls it
+```
+
+**B. Build on the droplet.** Add a GitHub **deploy key** (read access to
+`metalcraft-agent` and `metalcraft-agent-gateway`) to the droplet's ssh-agent,
+then:
+```bash
+git clone git@github.com:ethereumdegen/starkbot-metal.git && cd starkbot-metal
+eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519
+DOCKER_BUILDKIT=1 docker build --ssh default -t ghcr.io/rust4ai/starkbot-metal:latest .
+```
+
+### 6. Configure and launch
+```bash
+git clone git@github.com:ethereumdegen/starkbot-metal.git   # if not already
+cd starkbot-metal
+cp .env.example .env && $EDITOR .env     # PUBLIC_DOMAIN, AGENT_GATEWAY_API_KEY,
+                                         # DISCORD_BOT_TOKEN, OPENAI_API_KEY, etc.
+cd deploy/standalone
+docker compose up -d
+docker compose logs -f caddy             # watch the certificate get issued
+```
+
+### 7. Verify
+```bash
+curl -I https://agent.yourdomain.com/                         # daemon (valid TLS)
+curl    https://agent.yourdomain.com/gateway/                  # gateway health
+docker compose logs gateway | grep -i "Discord listener"      # Discord connected
+docker compose logs daemon  | grep -i "Registered as gateway" # daemon subscribed
+```
+Then register your webhook URLs (see above) and send a Discord message to the
+bot — the daemon should run the agent and reply.
+
+### Updating
+```bash
+docker compose pull && docker compose up -d   # if pulling a new image
+# or rebuild (option B) then: docker compose up -d
+```
+
+### Notes
+- **Persisted state** lives in named volumes (`gateway-data`, `daemon-data`,
+  `caddy-data`). Keep `caddy-data` — it stores the TLS certs (dropping it can hit
+  Let's Encrypt rate limits).
+- **`STARKBOT_AUTO_APPROVE=true`** is set in `.env.example` — required in a
+  container (no TTY to approve tool calls).
+
 ## Deploy — k3s (Traefik)
 
 ```bash
