@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: daemon
+  namespace: starkbot
+  labels: { app: daemon }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: daemon }
+  template:
+    metadata:
+      labels: { app: daemon }
+    spec:
+      containers:
+        - name: daemon
+          image: ghcr.io/rust4ai/starkbot-metal:latest
+          args: ["daemon"]
+          ports:
+            - containerPort: 3001
+          env:
+            # Internal wiring (service DNS within the namespace), not the router.
+            - name: AGENT_GATEWAY_URL
+              value: http://gateway:3000
+            - name: EVENTD_HOST
+              value: daemon
+            - name: EVENTD_PORT
+              value: "3001"
+          envFrom:
+            - secretRef:
+                name: starkbot-env
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        # Agent data dir. Swap for a PVC to persist across restarts.
+        - name: data
+          emptyDir: {}

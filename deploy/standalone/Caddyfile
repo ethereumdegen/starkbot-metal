@@ -1,0 +1,18 @@
+# Public L7 router for the standalone deployment. Caddy terminates TLS (auto
+# Let's Encrypt) and routes:
+#   /gateway/*  -> gateway:3000   (prefix stripped: gateway sees /api/v1/...)
+#   /*          -> daemon:3001
+#
+# So external webhook URLs are e.g.
+#   https://$PUBLIC_DOMAIN/gateway/api/v1/webhooks/slack
+#   https://$PUBLIC_DOMAIN/gateway/api/v1/webhooks/github
+
+{$PUBLIC_DOMAIN} {
+	handle_path /gateway/* {
+		reverse_proxy gateway:3000
+	}
+
+	handle {
+		reverse_proxy daemon:3001
+	}
+}

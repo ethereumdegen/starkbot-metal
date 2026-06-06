@@ -1,0 +1,49 @@
+# Traefik (ships with k3s) as the public L7 router. Mirrors the standalone
+# Caddy rules:
+#   /gateway/*  -> gateway:3000   (StripPrefix middleware removes /gateway)
+#   /*          -> daemon:3001
+#
+# Edit the host below. For TLS, uncomment the tls: block and use cert-manager
+# (or a Traefik certresolver).
+
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-gateway
+  namespace: starkbot
+spec:
+  stripPrefix:
+    prefixes:
+      - /gateway
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: starkbot
+  namespace: starkbot
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    # Apply the strip-prefix middleware to the /gateway route.
+    traefik.ingress.kubernetes.io/router.middlewares: starkbot-strip-gateway@kubernetescrd
+spec:
+  rules:
+    - host: agent.example.com        # <-- change me
+      http:
+        paths:
+          - path: /gateway
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 3000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: daemon
+                port:
+                  number: 3001
+  # tls:
+  #   - hosts: [agent.example.com]
+  #     secretName: starkbot-tls

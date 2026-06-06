@@ -1,0 +1,15 @@
+[package]
+name = "starkbot-metal"
+version = "0.1.0"
+edition = "2021"
+description = "Single-image umbrella that runs the metalcraft-agent gateway and daemon, fronted by a pluggable L7 router (Caddy standalone / Traefik k3s)."
+license = "MIT"
+
+[dependencies]
+# Pulled from GitHub. The Docker build fetches these over SSH (see Dockerfile);
+# for local development, `.cargo/config.toml` overrides them with sibling
+# checkouts via a `paths` entry so you can build without pushing first.
+metalcraft-agent = { git = "ssh://git@github.com/rust4ai/metalcraft-agent.git", branch = "master" }
+metalcraft-agent-gateway = { git = "ssh://git@github.com/rust4ai/metalcraft-agent-gateway.git", branch = "master" }
+tokio = { version = "1", features = ["full"] }
+dotenvy = "0.15"

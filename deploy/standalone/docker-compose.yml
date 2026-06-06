@@ -1,0 +1,60 @@
+# Standalone deployment: both modes from ONE image, internal ports only, with
+# Caddy as the public L7 router + automatic HTTPS.
+#
+#   cd deploy/standalone
+#   docker compose up -d
+#
+# Requires a ../../.env (see ../../.env.example) and DNS for $PUBLIC_DOMAIN
+# pointing at this host (Cloudflare gray-cloud / DNS-only so Caddy can issue
+# certs). Only 80/443 are published; 3000/3001 stay internal.
+
+services:
+  gateway:
+    image: ghcr.io/rust4ai/starkbot-metal:latest
+    command: ["gateway"]
+    env_file: ../../.env
+    environment:
+      PORT: "3000"
+    expose:
+      - "3000"
+    volumes:
+      - gateway-data:/data
+    restart: unless-stopped
+
+  daemon:
+    image: ghcr.io/rust4ai/starkbot-metal:latest
+    command: ["daemon"]
+    env_file: ../../.env
+    environment:
+      AGENT_GATEWAY_URL: http://gateway:3000
+      EVENTD_HOST: daemon
+      EVENTD_PORT: "3001"
+    expose:
+      - "3001"
+    volumes:
+      - daemon-data:/data
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # persists certs — keep this volume
+      - caddy-config:/config
+    depends_on:
+      - gateway
+      - daemon
+    restart: unless-stopped
+
+volumes:
+  gateway-data:
+  daemon-data:
+  caddy-data:
+  caddy-config:
