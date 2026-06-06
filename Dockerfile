@@ -7,12 +7,14 @@
 FROM rust:1.95-bookworm AS builder
 WORKDIR /app
 
-COPY Cargo.toml ./
-# Cargo.lock is intentionally not committed yet (see .gitignore); cargo resolves
-# the git deps' master branch at build time.
+COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 
-RUN cargo build --release
+# --locked builds the exact dep revisions pinned in Cargo.lock. To pull newer
+# dep commits, run `cargo update` and commit the changed lock — that busts this
+# layer's cache. (A plain `branch = master` build would otherwise reuse stale
+# cached deps.)
+RUN cargo build --release --locked
 
 # ── Runtime ────────────────────────────────────────────────────────────────
 FROM debian:bookworm-slim

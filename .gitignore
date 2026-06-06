@@ -2,7 +2,3 @@
 .env
 .cargo/config.toml
 deploy/k3s/secret.yaml
-# Ignored while the git deps are bootstrapping: a committed lock would pin the
-# dep crates to a pre-refactor revision. Once metalcraft-agent[-gateway] are
-# pushed, you may commit Cargo.lock for reproducible builds.
-Cargo.lock

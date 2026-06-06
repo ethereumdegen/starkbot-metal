@@ -40,6 +40,15 @@ docker build -t ghcr.io/rust4ai/starkbot-metal:latest .
 docker push ghcr.io/rust4ai/starkbot-metal:latest
 ```
 
+The build is pinned by the committed `Cargo.lock` (`--locked`). To pull newer
+commits of the dep crates, bump the lock and rebuild:
+
+```bash
+cargo update -p metalcraft-agent -p metalcraft-agent-gateway
+git commit -am "deps: bump metalcraft crates"   # the changed lock busts Docker's cache
+docker build -t ghcr.io/rust4ai/starkbot-metal:latest .
+```
+
 ### Local development
 
 `.cargo/config.toml` (gitignored) overrides the git deps with sibling checkouts
@@ -182,4 +191,25 @@ All config is environment-driven; see [`.env.example`](.env.example). Key vars:
 | `AGENT_GATEWAY_URL`, `EVENTD_HOST`, `EVENTD_PORT` | daemon | internal wiring |
 | `STARKBOT_AUTO_APPROVE` | daemon | `true` in containers (no TTY) |
 | `STARKBOT_PERSONA` / `_MODEL` / `_POLL_SECONDS` / `_EVENTS` / `_PLATFORMS` | daemon | env equivalents of the old CLI flags |
+| `TWILIO_*` | gateway | WhatsApp via Twilio (see below) |
 | `PUBLIC_DOMAIN` | Caddy | standalone only |
+
+## WhatsApp (Twilio)
+
+Inbound WhatsApp arrives as a Twilio webhook; outbound replies go through the
+gateway's `whatsapp` platform. To enable:
+
+1. **Gateway env:** set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
+   `TWILIO_WHATSAPP_FROM`. Optionally set `TWILIO_WEBHOOK_URL` (the exact public
+   webhook URL) to verify `X-Twilio-Signature`, and `TWILIO_ALLOWED_NUMBERS`
+   (comma-separated E.164) to restrict who can reach the agent.
+2. **Twilio console:** point your WhatsApp sender's inbound webhook at
+   `https://YOURHOST/gateway/api/v1/webhooks/twilio`.
+3. **Daemon:** run with a persona that has the built-in `whatsapp` pack enabled
+   (e.g. `STARKBOT_PERSONA=whatsapp-agent`, or enable the pack on your persona),
+   and add the allowed phone numbers to `EVENTD_ADMIN_USER_IDS` so the daemon
+   permits them to trigger the agent. The agent replies via the
+   `whatsapp_send_message` tool (channel_id = the sender's number).
+
+Two layers of access control: the gateway's `TWILIO_ALLOWED_NUMBERS` gates
+*inbound*, and the daemon's `EVENTD_ADMIN_USER_IDS` gates *triggering*.
