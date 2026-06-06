@@ -32,11 +32,11 @@ only fronts inbound external calls (notably Slack/GitHub webhooks at
 
 ## Build
 
-The two crates are **git deps fetched over SSH**, so build with BuildKit and
-forward your SSH agent (and the dep repos must be pushed to GitHub):
+The two crates are **public git deps fetched over HTTPS**, so a plain build
+works anywhere — no SSH key, no BuildKit secret:
 
 ```bash
-DOCKER_BUILDKIT=1 docker build --ssh default -t ghcr.io/rust4ai/starkbot-metal:latest .
+docker build -t ghcr.io/rust4ai/starkbot-metal:latest .
 docker push ghcr.io/rust4ai/starkbot-metal:latest
 ```
 
@@ -105,26 +105,25 @@ The app ports (3000/3001) are never published to the host — only Caddy is.
 ### 5. Get the image
 The image is built once and the droplet runs it. Two options:
 
+The dep crates are public, so builds need no SSH key anywhere. Pick one:
+
 **A. Build & push from your dev machine, droplet pulls (recommended).**
 ```bash
-# dev machine (has SSH access to the private dep repos):
-DOCKER_BUILDKIT=1 docker build --ssh default -t ghcr.io/rust4ai/starkbot-metal:latest .
+# dev machine:
+docker build -t ghcr.io/rust4ai/starkbot-metal:latest .
 docker push ghcr.io/rust4ai/starkbot-metal:latest
-# droplet: docker login ghcr.io  (once, for a private image), then compose pulls it
+# droplet then just pulls (see step 6)
 ```
 
-**B. Build on the droplet.** Add a GitHub **deploy key** (read access to
-`metalcraft-agent` and `metalcraft-agent-gateway`) to the droplet's ssh-agent,
-then:
+**B. Build on the droplet** — a plain build, nothing special:
 ```bash
-git clone git@github.com:ethereumdegen/starkbot-metal.git && cd starkbot-metal
-eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519
-DOCKER_BUILDKIT=1 docker build --ssh default -t ghcr.io/rust4ai/starkbot-metal:latest .
+git clone https://github.com/ethereumdegen/starkbot-metal.git && cd starkbot-metal
+docker build -t ghcr.io/rust4ai/starkbot-metal:latest .
 ```
 
 ### 6. Configure and launch
 ```bash
-git clone git@github.com:ethereumdegen/starkbot-metal.git   # if not already
+git clone https://github.com/ethereumdegen/starkbot-metal.git   # if not already
 cd starkbot-metal
 cp .env.example .env && $EDITOR .env     # PUBLIC_DOMAIN, AGENT_GATEWAY_API_KEY,
                                          # DISCORD_BOT_TOKEN, OPENAI_API_KEY, etc.

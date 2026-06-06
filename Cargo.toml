@@ -6,10 +6,11 @@ description = "Single-image umbrella that runs the metalcraft-agent gateway and 
 license = "MIT"
 
 [dependencies]
-# Pulled from GitHub. The Docker build fetches these over SSH (see Dockerfile);
-# for local development, `.cargo/config.toml` overrides them with sibling
-# checkouts via a `paths` entry so you can build without pushing first.
-metalcraft-agent = { git = "ssh://git@github.com/rust4ai/metalcraft-agent.git", branch = "master" }
-metalcraft-agent-gateway = { git = "ssh://git@github.com/rust4ai/metalcraft-agent-gateway.git", branch = "master" }
+# Pulled from GitHub over HTTPS (these repos are public, so no auth/SSH key is
+# needed on any build host). For local development, `.cargo/config.toml`
+# overrides them with sibling checkouts via a `paths` entry so you can build
+# without pushing first.
+metalcraft-agent = { git = "https://github.com/rust4ai/metalcraft-agent.git", branch = "master" }
+metalcraft-agent-gateway = { git = "https://github.com/rust4ai/metalcraft-agent-gateway.git", branch = "master" }
 tokio = { version = "1", features = ["full"] }
 dotenvy = "0.15"
